@@ -6,7 +6,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from datetime import datetime, timezone, timedelta
-# DÁN ĐÚNG ĐƯỜNG LINK PUSH URL Ở BƯỚC 1 VÀO ĐÂY:
+# ĐƯỜNG LINK PUSH URL 
 PUSH_URL = "https://api.powerbi.com/beta/b1200fe4-9b20-4119-845a-c3bfba04aaf1/datasets/a90772a9-8bde-4a1d-8ca7-0421c9ee26da/rows?experience=power-bi&key=9XtWa8VQPi9t43rZ4oQ3lAwjhrEXtUm1W34plqVUDwplsz8TN4P6S0pmCTRoGXzIqqNqK6lqHsQmcwCSNnS6Jg%3D%3D"
 
 st.set_page_config(page_title="Tư vấn Đầu tư Cá nhân hóa", layout="centered")
@@ -118,9 +118,11 @@ if submitted:
       sep=";",
       decimal=",",
   )
-  # Tạo múi giờ Việt Nam (UTC+7)
+    # Tạo múi giờ Việt Nam (UTC+7)
   vn_tz = timezone(timedelta(hours=7))
-  thoi_gian = datetime.now(vn_tz).strftime("%d/%m %H:%M")
+  now_vn = datetime.now(vn_tz)
+  thoi_gian = now_vn.strftime("%d/%m %H:%M")
+  thoi_gian_sap_xep = now_vn.strftime("%Y-%m-%d %H:%M:%S")
 
   payload = [{
       "Customer_ID": f"{cust_id} ({thoi_gian})",
@@ -133,9 +135,9 @@ if submitted:
       "Pct_Bonds": b,
       "Pct_Cash": c,
       "Asset_Allocation": alloc_str,
-  }]
+      "Thoi_Gian_Nhap": thoi_gian_sap_xep,
+    }]
   res = requests.post(PUSH_URL, json=payload)
-
   st.success(f"**Kết quả phân nhóm:** {c_label} | **Lộ trình:** {alloc_str}")
   m1, m2, m3 = st.columns(3)
   m1.metric(" Cổ phiếu", f"{s}%")
