@@ -5,8 +5,7 @@ import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
-from datetime import datetime
-
+from datetime import datetime, timezone, timedelta
 # DÁN ĐÚNG ĐƯỜNG LINK PUSH URL Ở BƯỚC 1 VÀO ĐÂY:
 PUSH_URL = "https://api.powerbi.com/beta/b1200fe4-9b20-4119-845a-c3bfba04aaf1/datasets/a90772a9-8bde-4a1d-8ca7-0421c9ee26da/rows?experience=power-bi&key=9XtWa8VQPi9t43rZ4oQ3lAwjhrEXtUm1W34plqVUDwplsz8TN4P6S0pmCTRoGXzIqqNqK6lqHsQmcwCSNnS6Jg%3D%3D"
 
@@ -119,10 +118,12 @@ if submitted:
       sep=";",
       decimal=",",
   )
-  thoi_gian_nhap = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-  # 3. Bắn dữ liệu lên Power BI Web gộp chung với 4.000 khách hàng cũ
+  # Tạo múi giờ Việt Nam (UTC+7)
+  vn_tz = timezone(timedelta(hours=7))
+  thoi_gian = datetime.now(vn_tz).strftime("%d/%m %H:%M")
+
   payload = [{
-      "Customer_ID": f"{cust_id} ({datetime.now().strftime('%d/%m %H:%M')})",
+      "Customer_ID": f"{cust_id} ({thoi_gian})",
       "Age": age,
       "Income": round(income, 2),
       "Total_Assets": round(assets, 2),
