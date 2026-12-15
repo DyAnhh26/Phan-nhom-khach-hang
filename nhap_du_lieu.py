@@ -16,7 +16,39 @@ scaler = joblib.load("scaler.pkl")
 cluster_map = joblib.load("cluster_map.pkl")
 features = ["Age", "Income_log", "Assets_log", "Risk_score", "Horizon"]
 
+DB_PATH = "investment_warehouse.db"  
+TABLE_NAME = "Customer_Portfolio_Realtime"  # Kiểm tra lại tên bảng trong câu lệnh INSERT INTO ở dưới code của bạn
 
+
+def lay_danh_sach_ma_goc():
+  try:
+    conn = sqlite3.connect(DB_PATH)
+    df_ids = pd.read_sql_query(f"SELECT Customer_ID FROM {TABLE_NAME}", conn)
+    conn.close()
+    ma_goc = (
+        df_ids["Customer_ID"]
+        .astype(str)
+        .str.strip()
+        .str.split()
+        .str[0]
+        .str.upper()
+    )
+    return set(ma_goc.dropna())
+  except Exception:
+    return set()
+
+
+def tao_ma_khach_hang_moi():
+  da_ton_tai = lay_danh_sach_ma_goc()
+  so_thu_tu = 4001
+  while f"C{so_thu_tu:04d}" in da_ton_tai:
+    so_thu_tu += 1
+  return f"C{so_thu_tu:04d}"
+
+
+def kiem_tra_trung_ma(customer_id_nhap):
+  ma_sach = customer_id_nhap.strip().split()[0].upper()
+  return ma_sach in lay_danh_sach_ma_goc()
 def allocate_portfolio(label, age):
   if label == "Nhóm Tăng trưởng Năng động":
     s, b, c = 70, 20, 10
@@ -37,12 +69,14 @@ st.title(" Hệ thống Tư vấn Đầu tư Cá nhân hóa")
 with st.form("form_khach_hang"):
   col1, col2 = st.columns(2)
   with col1:
-    cust_id = st.text_input("Mã khách hàng mới", value="C9999")
-    age = st.slider("Độ tuổi", 18, 85, 28)
-    risk = st.slider("Điểm chấp nhận rủi ro (1-10)", 1.0, 10.0, 7.5, step=0.5)
+    cust_id = st.text_input(
+        "Mã khách hàng mới", value=tao_ma_khach_hang_moi()
+   )
+  age = st.slider("Độ tuổi", 18, 85, 28)
+  risk = st.slider("Điểm chấp nhận rủi ro (1-10)", 1.0, 10.0, 7.5, step=0.5)
   with col2:
-    income = st.number_input("Thu nhập", min_value=0.0, value=150000.0, step=5000.0)
-    assets = st.number_input("Tổng tài sản", min_value=0.0, value=250000.0, step=10000.0)
+    income = st.number_input("Thu nhập trung bình hàng năm (USD)", min_value=0.0, value=150000.0, step=5000.0)
+    assets = st.number_input("Tổng tài sản (USD)", min_value=0.0, value=250000.0, step=10000.0)
     horizon = st.slider("Thời hạn đầu tư (Năm)", 1, 45, 15)
 
   submitted = st.form_submit_button(
@@ -50,12 +84,28 @@ with st.form("form_khach_hang"):
   )
 
 if submitted:
+  if not cust_id.strip():
+    st.error("⚠️ Vui lòng nhập Mã khách hàng!")
+    st.stop()
+
+  ma_kiem_tra = cust_id.strip().split()[0].upper()
+  if kiem_tra_trung_ma(ma_kiem_tra):
+    st.error(
+        f"❌ Mã khách hàng **{ma_kiem_tra}** đã tồn tại trong hệ thống! Vui"
+        " lòng nhập mã khác."
+    )
+    st.stop()
+
+  # ... (Giữ nguyên toàn bộ code xử lý & đẩy Power BI phía dưới của bạn) ...
+# 1. Tính logarit và gom 5 đặc trưng vào X_new
   inc_log = np.log1p(income)
   ass_log = np.log1p(assets)
   X_new = pd.DataFrame(
       [[age, inc_log, ass_log, risk, horizon]], columns=features
   )
 
+  # Dòng 101 cũ của bạn giữ nguyên bên dưới:
+  c_id = int(kmeans.predict(scaler.transform(X_new))[0])
   c_id = int(kmeans.predict(scaler.transform(X_new))[0])
   c_label = cluster_map[c_id]
   s, b, c, alloc_str = allocate_portfolio(c_label, age)
@@ -125,7 +175,7 @@ if submitted:
   thoi_gian_sap_xep = now_vn.strftime("%Y-%m-%d %H:%M:%S")
 
   payload = [{
-      "Customer_ID": f"{cust_id} ({thoi_gian})",
+      "Customer_ID": f"{cust_id}",
       "Age": age,
       "Income": round(income, 2),
       "Total_Assets": round(assets, 2),
